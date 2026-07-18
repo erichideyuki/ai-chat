@@ -31,6 +31,7 @@ import { isTextPart } from "../types.js"
 import { writeClipboard } from "../internal/clipboard.js"
 import { iconCheck, iconCopy, iconDown, iconEnter, iconRewind, iconStop } from "../internal/icons.js"
 import { ScrollAnchorController } from "../internal/scroll.js"
+import { INSTANT_CPS, speedToCps, type ChatSpeedInput } from "../internal/speed.js"
 import type { NumberedCitation } from "../internal/markdown/render.js"
 import { AssistantChatMarkdown } from "./assistant-chat-markdown.js"
 
@@ -71,6 +72,7 @@ export class AssistantChat extends LitElement {
     messages: { attribute: false },
     busy: { type: Boolean },
     rewindMessageId: { attribute: "rewind-message-id" },
+    speed: {},
     language: { noAccessor: true },
     noRewind: { type: Boolean, attribute: "no-rewind" },
     noCopy: { type: Boolean, attribute: "no-copy" },
@@ -82,6 +84,12 @@ export class AssistantChat extends LitElement {
   declare busy: boolean | undefined
   /** Messages with id >= this value are dimmed (visual rewind mark). */
   declare rewindMessageId: string | undefined
+  /**
+   * Reveal speed for streamed text: `"slow" | "normal" | "fast"` or a number
+   * 0 (slowest) → 100 (fastest, ~instant). Default "normal". The component
+   * types the answer at this rate regardless of how the host feeds it.
+   */
+  declare speed: ChatSpeedInput
   declare noRewind: boolean
   declare noCopy: boolean
 
@@ -124,6 +132,8 @@ export class AssistantChat extends LitElement {
   #accum = new Map<string, string>()
   /** Delta fast path: partKey(msg, part) → mounted markdown element. */
   #mdRefs = new Map<string, AssistantChatMarkdown>()
+  /** Parts streamed in this instance (get the typewriter; history renders instant). */
+  #animated = new Set<string>()
   #scroll = new ScrollAnchorController(this)
   #copiedId: string | null = null
   #copiedTimer: ReturnType<typeof setTimeout> | undefined
@@ -136,6 +146,7 @@ export class AssistantChat extends LitElement {
     this.messages = []
     this.busy = undefined
     this.rewindMessageId = undefined
+    this.speed = "normal"
     this.noRewind = false
     this.noCopy = false
   }
@@ -341,6 +352,8 @@ export class AssistantChat extends LitElement {
         if (el && snap) el.text = snap.text
       }
     }
+    // drop animation flags for parts no longer present (e.g. after a rewind)
+    for (const key of this.#animated) if (!parts.has(key)) this.#animated.delete(key)
   }
 
   /** Message-level aggregate citation numbering (dedupe by id, order preserved). */
@@ -597,15 +610,20 @@ export class AssistantChat extends LitElement {
     // USER message: plain text (pre-wrap preserves line breaks), no markdown —
     // what the person typed is what shows. Assistant: streaming markdown
     // pipeline.
+    const typewriterCps = speedToCps(this.speed)
     const parts = textParts.map((part) => {
       if (message.role === "user") {
         return html`<div class="user-text">${this.#resolvedText(message.id, part.id, part.text)}</div>`
       }
       const key = partKey(message.id, part.id)
+      // typewriter only for parts streamed here; complete-on-arrival history is instant
+      if (streaming) this.#animated.add(key)
+      const cps = this.#animated.has(key) ? typewriterCps : INSTANT_CPS
       return html`
         <assistant-chat-markdown
           .text=${this.#resolvedText(message.id, part.id, part.text)}
           .live=${streaming}
+          .cps=${cps}
           .citations=${citations.byPart.get(part.id) ?? []}
           .citationLabel=${labels.citation}
           @markdown-citation=${(event: CustomEvent<Citation>) => {

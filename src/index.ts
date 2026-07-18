@@ -26,6 +26,8 @@ export { readSseEvents } from "./adapters/sse.js"
 export type { SseEvent, SseSource } from "./adapters/sse.js"
 export { pipeToReply } from "./adapters/types.js"
 export type { ProviderStreamEvent } from "./adapters/types.js"
+export { resolveSpeed, speedToCps } from "./internal/speed.js"
+export type { ChatSpeed } from "./internal/speed.js"
 export {
   chatLanguageContext,
   chatTranslations,

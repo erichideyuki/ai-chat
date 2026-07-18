@@ -16,6 +16,8 @@ caching, incomplete markdown healed with [remend](https://www.npmjs.com/package/
   **rewind conversation**
 - Assistant answers rendered via **streaming** (XSS-safe markdown through DOMPurify,
   fences/links healed mid-stream, highlight.js code highlighting)
+- Native **reveal speed** (`speed` property: `slow`/`normal`/`fast` or `0`–`100`) — the
+  component types the answer at a set pace, smoothing bursty streams
 - **Citations**: inline markers (`[1]`) + "Sources" footer with clickable pills
 - "Thinking…" indicator, empty state, error card
 - Bottom scroll anchoring while streaming + "jump to bottom" button
@@ -106,8 +108,10 @@ must sort lexicographically in creation order (use `newId()`).
 ## API
 
 **Properties** — `messages: ChatMessage[]`, `busy?: boolean` (derived by default),
-`rewindMessageId?: string` (dims `id >= value`), `language?: string` (default: context →
-`<html lang>` → browser; built-in en/pt/es/fr/de translations, extensible via
+`rewindMessageId?: string` (dims `id >= value`), `speed?: "slow"|"normal"|"fast"|number`
+(native reveal typewriter, default `"normal"`; numbers 0 slowest → 100 fastest≈instant — the
+host feeds text, the component paces the on-screen reveal), `language?: string` (default:
+context → `<html lang>` → browser; built-in en/pt/es/fr/de translations, extensible via
 `setChatTranslation`; `setChatLanguage(lang)` sets the subtree language through context),
 attributes `no-rewind`, `no-copy`.
 

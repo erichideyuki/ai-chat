@@ -74,6 +74,7 @@ class AssistantChat extends LitElement {
     busy:            { type: Boolean },                       // override; default derived:
                                                               // some assistant msg streaming
     rewindMessageId: { attribute: "rewind-message-id" },      // dims msgs with id >= value
+    speed:           {},                                      // "slow"|"normal"|"fast"|0..100 — see §6
     language:        {},                                      // e.g. "pt-BR" — see §i18n
     noRewind:        { type: Boolean, attribute: "no-rewind" },
     noCopy:          { type: Boolean, attribute: "no-copy" },
@@ -215,6 +216,21 @@ clicking emits `chat-stop {messageId}` — the root resolves the id of the strea
 assistant message. Keyboard Enter while `busy` does not send. `attachChatHost` handles stop
 by finishing the turn with the accumulated text (`status: "complete"`) and aborting the
 `AbortSignal`.
+
+### Reveal speed (native)
+
+The `speed` property controls how fast streamed text is **revealed on screen** — a native
+typewriter. The host feeds text at any rate (delta-by-delta, bursty network, or the whole
+answer at once) and the component reveals it at the configured pace, smoothing out choppy
+streams. Accepts `"slow" | "normal" | "fast"` (default `"normal"`) or a number `0` (slowest)
+→ `100` (fastest ≈ instant). The named values sit strictly inside the range —
+`slow` = 25, `normal` = 55, `fast` = 85 — so a host can go slower than "slow" and faster
+than "fast". `PacedTextController` (`internal/paced.ts`) reveals time-based (cps × elapsed,
+so the tick rate only affects smoothness), keeps typing until it catches up **even after the
+turn completes**, and heals the still-partial tail as it goes. Only parts streamed in this
+instance animate; complete-on-arrival history renders instantly. Speed → cps mapping
+(exponential) lives in `internal/speed.ts` (`resolveSpeed`, `speedToCps`, both exported and
+unit-tested).
 
 ## 7. Auxiliary states
 

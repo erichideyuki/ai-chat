@@ -11,6 +11,7 @@ import { css, html, LitElement, type PropertyValues } from "lit"
 import { repeat } from "lit/directives/repeat.js"
 import { unsafeHTML } from "lit/directives/unsafe-html.js"
 import { PacedTextController } from "../internal/paced.js"
+import { INSTANT_CPS } from "../internal/speed.js"
 import { project, type Projection } from "../internal/markdown/stream.js"
 import { renderBlock, type NumberedCitation } from "../internal/markdown/render.js"
 import type { Citation } from "../types.js"
@@ -21,14 +22,17 @@ export class AssistantChatMarkdown extends LitElement {
   static override properties = {
     text: { attribute: false },
     live: { type: Boolean },
+    cps: { type: Number },
     citations: { attribute: false },
     citationLabel: { attribute: false },
   }
 
   /** Target text (markdown). Assigned by the root template and the delta fast path. */
   declare text: string
-  /** true while the message is streaming (enables pacing + "live" blocks). */
+  /** true while the message is streaming (enables "live" blocks). */
   declare live: boolean
+  /** Reveal rate (chars/sec); INSTANT_CPS = no typewriter. Set from the root's speed. */
+  declare cps: number
   /** Numbered citations (message-level aggregate numbering, computed in the root). */
   declare citations: NumberedCitation[]
   declare citationLabel: string
@@ -41,13 +45,14 @@ export class AssistantChatMarkdown extends LitElement {
     super()
     this.text = ""
     this.live = false
+    this.cps = INSTANT_CPS
     this.citations = []
     this.citationLabel = "Fonte"
   }
 
   protected override willUpdate(changed: PropertyValues) {
-    if (changed.has("text") || changed.has("live")) {
-      this.#paced.set(this.text ?? "", this.live)
+    if (changed.has("text") || changed.has("cps")) {
+      this.#paced.set(this.text ?? "", this.cps)
     }
   }
 
@@ -72,7 +77,9 @@ export class AssistantChatMarkdown extends LitElement {
 
   protected override render() {
     const shown = this.#paced.value
-    this.#projection = project(this.#projection, shown, this.live)
+    // still typing → treat the tail as live so half-revealed markdown is healed
+    const live = this.live || this.#paced.revealing
+    this.#projection = project(this.#projection, shown, live)
     const blocks = this.#projection.blocks
     return html`
       <div

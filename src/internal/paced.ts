@@ -1,28 +1,23 @@
 /**
- * PacedTextController — port of opencode's createPacedValue contract
- * (session-ui/message-part.tsx) as a Lit ReactiveController.
+ * PacedTextController — reveals streamed text at a configurable rate
+ * (characters per second) as a Lit ReactiveController.
  *
- * NO typewriter in the common case: a backlog ≤ 512 chars syncs instantly
- * (normal streaming renders at wire speed). Only catch-up bursts (hydration,
- * reconnects, giant chunks) engage the 24ms stepped reveal, snapping on
- * whitespace/punctuation. Backtracking or end of streaming → instant full sync.
+ * Time-based, so the tick rate only affects smoothness, not speed: each tick
+ * advances `shown` toward `target` by cps × elapsed seconds. It keeps ticking
+ * until it catches up — even after the source turn completes — so the speed is
+ * honored whether the host streams gradually or dumps the whole answer at once.
+ * A cps at/above INSTANT_CPS (speed ~100) reveals immediately; backtracking (a
+ * shorter target) snaps instantly.
  */
 import type { ReactiveController, ReactiveControllerHost } from "lit"
+import { INSTANT_CPS } from "./speed.js"
 
-const PACE_MS = 24
-const IMMEDIATE = 512
+const TICK_MS = 1000 / 60 // ~60fps; wall-clock elapsed drives the amount, not this
 const SNAP = /[\s.,!?;:)\]]/
 
-function step(size: number) {
-  if (size <= 12) return 2
-  if (size <= 48) return 4
-  if (size <= 96) return 8
-  return Math.min(256, Math.ceil(size / 4))
-}
-
-function next(text: string, start: number) {
-  const end = Math.min(text.length, start + step(text.length - start))
-  const max = Math.min(text.length, end + 8)
+/** Extend `end` up to a few chars to land on a word/punctuation boundary. */
+function snap(text: string, end: number): number {
+  const max = Math.min(text.length, end + 6)
   for (let i = end; i < max; i++) {
     if (SNAP.test(text[i] ?? "")) return i + 1
   }
@@ -33,8 +28,9 @@ export class PacedTextController implements ReactiveController {
   #host: ReactiveControllerHost
   #target = ""
   #shown = ""
-  #live = false
+  #cps = INSTANT_CPS
   #timeout: ReturnType<typeof setTimeout> | undefined
+  #lastTick = 0
 
   constructor(host: ReactiveControllerHost) {
     this.#host = host
@@ -46,20 +42,28 @@ export class PacedTextController implements ReactiveController {
     return this.#shown
   }
 
-  /** Updates the target text; decides instant sync vs paced catch-up. */
-  set(target: string, live: boolean) {
+  /** true while there is still buffered text left to reveal. */
+  get revealing(): boolean {
+    return this.#shown.length < this.#target.length
+  }
+
+  /** Update the target text and reveal rate; schedules paced catch-up. */
+  set(target: string, cps: number) {
     this.#target = target
-    this.#live = live
-    if (!live || !target.startsWith(this.#shown) || target.length < this.#shown.length) {
+    this.#cps = cps
+    // instant, backtrack, or already caught up → sync now
+    if (
+      cps >= INSTANT_CPS ||
+      !target.startsWith(this.#shown) ||
+      target.length <= this.#shown.length
+    ) {
       this.#sync(target)
       return
     }
-    if (target.length - this.#shown.length <= IMMEDIATE) {
-      this.#sync(target)
-      return
+    if (!this.#timeout) {
+      this.#lastTick = performance.now()
+      this.#timeout = setTimeout(() => this.#run(), TICK_MS)
     }
-    if (this.#timeout) return
-    this.#timeout = setTimeout(() => this.#run(), PACE_MS)
   }
 
   #sync(text: string) {
@@ -72,18 +76,18 @@ export class PacedTextController implements ReactiveController {
   #run() {
     this.#timeout = undefined
     const text = this.#target
-    if (!this.#live || !text.startsWith(this.#shown) || text.length <= this.#shown.length) {
+    if (!text.startsWith(this.#shown) || text.length <= this.#shown.length) {
       this.#sync(text)
       return
     }
-    if (text.length - this.#shown.length <= IMMEDIATE) {
-      this.#sync(text)
-      return
-    }
-    const end = next(text, this.#shown.length)
+    const now = performance.now()
+    const elapsed = now - this.#lastTick
+    this.#lastTick = now
+    const advance = Math.max(1, Math.round((this.#cps * elapsed) / 1000))
+    const end = snap(text, Math.min(text.length, this.#shown.length + advance))
     this.#shown = text.slice(0, end)
     this.#host.requestUpdate()
-    if (end < text.length) this.#timeout = setTimeout(() => this.#run(), PACE_MS)
+    if (this.#shown.length < text.length) this.#timeout = setTimeout(() => this.#run(), TICK_MS)
   }
 
   #clear() {
@@ -96,10 +100,11 @@ export class PacedTextController implements ReactiveController {
     this.#clear()
   }
 
-  /** Element reconnected (moved in the DOM): resumes an interrupted catch-up. */
+  /** Element reconnected (moved in the DOM): resumes an interrupted reveal. */
   hostReconnected() {
-    if (this.#live && this.#shown !== this.#target && !this.#timeout) {
-      this.#timeout = setTimeout(() => this.#run(), PACE_MS)
+    if (this.revealing && !this.#timeout) {
+      this.#lastTick = performance.now()
+      this.#timeout = setTimeout(() => this.#run(), TICK_MS)
     }
   }
 }

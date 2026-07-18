@@ -23,6 +23,12 @@ themeSelect.addEventListener("change", () => {
   document.documentElement.style.colorScheme = value === "auto" ? "light dark" : value
 })
 
+// speed is NATIVE: the component reveals the answer at this rate — the host
+// just feeds text. Accepts "slow"/"normal"/"fast" or a number 0..100.
+const applySpeed = () => (chat.speed = speedSelect.value)
+speedSelect.addEventListener("change", applySpeed)
+applySpeed()
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Slices the text into irregular chunks (1 to 5 words), like a real stream. */
@@ -123,15 +129,16 @@ attachChatHost(
   chat,
   async ({ text, reply, signal }) => {
     const answer = ANSWERS.find((a) => a.match.test(text)) ?? DEFAULT_ANSWER
-    const pace = Number(speedSelect.value)
 
     await sleep(600 + Math.random() * 500) // "thinking…" latency
     if (signal.aborted) return
 
+    // feed the text as a fast, bursty stream (like a real network) — the
+    // component paces the on-screen reveal itself, per the `speed` property
     for (const chunk of chunks(answer.text)) {
       if (signal.aborted) return
       reply.append(chunk)
-      await sleep(pace + Math.random() * pace)
+      await sleep(8 + Math.random() * 8)
     }
     if (answer.citations) reply.setCitations(answer.citations)
     reply.done()
