@@ -1,0 +1,8 @@
+# dependências e artefatos de build
+node_modules/
+dist/
+custom-elements.json
+
+# IDE
+.idea/
+.vscode/

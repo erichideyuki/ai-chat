@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>assistant-chat — documentation</title>
+    <style>
+      html {
+        color-scheme: light dark;
+      }
+      html,
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        background: light-dark(#f4f5f7, #0e1013);
+        color: light-dark(#1a1d21, #e8eaed);
+      }
+      .page {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 24px 16px 96px;
+        font-size: 15px;
+        line-height: 1.65;
+      }
+      header.top {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 8px;
+      }
+      header.top h1 {
+        font-size: 22px;
+        margin: 0;
+      }
+      header.top a,
+      .page a {
+        color: light-dark(#2563eb, #7aa2f7);
+      }
+      nav.toc {
+        font-size: 13px;
+        color: light-dark(#6b7280, #9aa0a6);
+        margin: 0 0 8px;
+      }
+      nav.toc a {
+        margin-right: 10px;
+      }
+      .page h2 {
+        font-size: 18px;
+        margin: 40px 0 8px;
+        padding-top: 16px;
+        border-top: 1px solid light-dark(#e2e4e8, #2a2e35);
+      }
+      .page h3 {
+        font-size: 15px;
+        margin: 24px 0 4px;
+      }
+      .page p {
+        margin: 8px 0;
+      }
+      .page code {
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 0.9em;
+        background: light-dark(#eceef1, #1e2126);
+        border-radius: 4px;
+        padding: 1px 5px;
+      }
+      pre.code {
+        background: light-dark(#f6f8fa, #14161a);
+        border: 1px solid light-dark(#e2e4e8, #2a2e35);
+        border-radius: 10px;
+        padding: 14px 16px;
+        overflow-x: auto;
+        font-size: 13px;
+        line-height: 1.55;
+      }
+      pre.code code {
+        background: none;
+        padding: 0;
+        font-size: inherit;
+      }
+      .live {
+        border: 1px solid light-dark(#e2e4e8, #2a2e35);
+        border-radius: 12px;
+        background: light-dark(#ffffff, #16181d);
+        height: 360px;
+        overflow: hidden;
+        margin: 12px 0 4px;
+      }
+      .live assistant-chat {
+        height: 100%;
+      }
+      .hint {
+        font-size: 13px;
+        color: light-dark(#6b7280, #9aa0a6);
+        margin-top: 4px;
+      }
+      table.api {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 14px;
+        margin: 8px 0;
+      }
+      table.api th,
+      table.api td {
+        border-bottom: 1px solid light-dark(#e2e4e8, #2a2e35);
+        text-align: left;
+        padding: 8px 10px;
+        vertical-align: top;
+      }
+      /* hljs palette (light/dark) for the code samples */
+      .hljs-comment { color: light-dark(#6a737d, #8b949e); }
+      .hljs-keyword { color: light-dark(#d73a49, #ff7b72); }
+      .hljs-string { color: light-dark(#032f62, #a5d6ff); }
+      .hljs-number, .hljs-literal, .hljs-attr { color: light-dark(#005cc5, #79c0ff); }
+      .hljs-title, .hljs-section { color: light-dark(#6f42c1, #d2a8ff); }
+      .hljs-type, .hljs-built_in, .hljs-meta { color: light-dark(#e36209, #ffa657); }
+      /* the "Theming" live example styles its chat from the PAGE, on purpose */
+      #themed-chat {
+        --assistant-chat-accent: #7c3aed;
+        --assistant-chat-user-bubble-bg: light-dark(#ede9fe, #3b2a63);
+        --assistant-chat-gap: 16px;
+      }
+      #themed-chat::part(user-message) {
+        border-radius: 14px 14px 4px 14px;
+      }
+      #themed-chat::part(composer) {
+        border-radius: 999px;
+      }
+      #themed-chat::part(composer-textarea) {
+        padding-inline: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header class="top">
+        <h1>assistant-chat <small style="font-weight: 400">· documentation</small></h1>
+        <nav><a href="/demo/">playground (fake model) →</a></nav>
+      </header>
+      <p>
+        A <strong>purely visual</strong> chat web component (Lit) for any AI model — or fake
+        models. It never calls an API: the host owns data and transport; the component renders
+        state and emits intent events. The examples below are <strong>runnable</strong>: each
+        live chat is driven by a mocked <code>fetch</code> answering with the provider's real
+        wire format.
+      </p>
+      <nav class="toc" id="toc"></nav>
+      <main id="docs"></main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

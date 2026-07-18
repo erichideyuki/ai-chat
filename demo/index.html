@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>assistant-chat — demo (fake model)</title>
+    <style>
+      html {
+        /* the theme lives HERE (host page); the "Theme" selector overrides via inline style */
+        color-scheme: light dark;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        font-family: system-ui, sans-serif;
+        background: light-dark(#f4f5f7, #0e1013);
+      }
+      .frame {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        box-sizing: border-box;
+        gap: 12px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      header h1 {
+        font-size: 16px;
+        margin: 0;
+      }
+      header .controls {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-size: 13px;
+      }
+      /* NO frame: the component shows up bare — just the scroll and the composer,
+         straight on the page background. Sizing is the only CSS here. */
+      assistant-chat {
+        flex: 1;
+        min-height: 0;
+      }
+      select,
+      button {
+        font: inherit;
+        padding: 4px 8px;
+        border-radius: 8px;
+        border: 1px solid light-dark(#d0d3d9, #3a3f47);
+        background: light-dark(#ffffff, #1b1e24);
+        color: inherit;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="frame">
+      <header>
+        <h1>assistant-chat <small>· fake model demo</small> <a href="/docs/" style="font-size: 13px; font-weight: 400">docs →</a></h1>
+        <div class="controls">
+          <label>
+            Language
+            <select id="language">
+              <option value="">auto (html lang)</option>
+              <option value="pt-BR">pt-BR</option>
+              <option value="en">en</option>
+              <option value="es">es</option>
+              <option value="fr">fr</option>
+              <option value="de">de</option>
+            </select>
+          </label>
+          <label>
+            Theme
+            <select id="theme">
+              <option value="auto">auto</option>
+              <option value="light">light</option>
+              <option value="dark">dark</option>
+            </select>
+          </label>
+          <label>
+            Speed
+            <select id="speed">
+              <option value="18">normal</option>
+              <option value="4">fast</option>
+              <option value="60">slow</option>
+            </select>
+          </label>
+        </div>
+      </header>
+      <assistant-chat id="chat"></assistant-chat>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

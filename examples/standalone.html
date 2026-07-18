@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>assistant-chat — standalone</title>
+
+    <!--
+      Alias the package name to the self-contained browser bundle.
+      Build it first with:  npm run build  (outputs dist/assistant-chat.min.js)
+      With this import map, the code below is identical to what you'd write when
+      installing from npm — swap the import map for a bundler and it just works.
+    -->
+    <script type="importmap">
+      {
+        "imports": {
+          "assistant-chat": "../dist/assistant-chat.min.js"
+        }
+      }
+    </script>
+
+    <style>
+      html {
+        color-scheme: light dark;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        font-family: system-ui, sans-serif;
+        background: light-dark(#f4f5f7, #0e1013);
+        color: light-dark(#1a1d21, #e8eaed);
+      }
+      /* the component is transparent and borderless: the frame belongs to the page */
+      assistant-chat {
+        height: 100vh;
+        box-sizing: border-box;
+      }
+    </style>
+  </head>
+  <body>
+    <assistant-chat></assistant-chat>
+
+    <script type="module">
+      // Importing the package registers <assistant-chat> (and the internal markdown
+      // element) and exposes the API — exactly the same import you'd use via npm.
+      import { attachChatHost, openAIStream, pipeToReply, setChatLanguage } from "assistant-chat"
+
+      // Optional: default language for every chat on the page.
+      // setChatLanguage("pt-BR")
+
+      const chat = document.querySelector("assistant-chat")
+
+      attachChatHost(
+        chat,
+        async ({ text, reply, signal }) => {
+          // Fake model. For a real provider, swap for a fetch + adapter:
+          //   const res = await fetch("https://…/v1/chat/completions", { signal, … })
+          //   await pipeToReply(openAIStream(res), reply)
+          const answer =
+            `You said: **${text}**\n\n` +
+            "This chat runs the standalone bundle (`dist/assistant-chat.min.js`) through an *import map* — " +
+            "no bundler, no npm install."
+          for (const word of answer.split(/(?<=\s)/)) {
+            if (signal.aborted) return
+            reply.append(word)
+            await new Promise((r) => setTimeout(r, 30))
+          }
+          reply.done()
+        },
+        { onRewind: "truncate" },
+      )
+    </script>
+  </body>
+</html>
