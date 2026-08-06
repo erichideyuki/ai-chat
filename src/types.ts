@@ -95,6 +95,24 @@ export interface ChatCitationClickDetail {
   citation: Citation
 }
 
+export type ChartDownloadFormat = "html" | "png" | "pdf"
+
+/**
+ * Cancelable: `preventDefault()` suppresses the built-in download and lets the
+ * host produce/store the artifact itself. Every format reflects the chart's
+ * CURRENT state (hidden legend entries stay out of the export).
+ */
+export interface ChatChartDownloadDetail {
+  /** Absent when the chart renders outside the root list (defensive). */
+  messageId?: string
+  partId?: string
+  format: ChartDownloadFormat
+  spec: import("./internal/chart/spec.js").ChartSpec
+  /** Legend entries toggled off (series indexes; slice indexes for pie). */
+  hiddenEntries: number[]
+  filename: string
+}
+
 export function isTextPart(part: ChatPart): part is TextPart {
   return part.type === "text" && typeof (part as TextPart).text === "string"
 }

@@ -16,6 +16,18 @@ caching, incomplete markdown healed with [remend](https://www.npmjs.com/package/
   **rewind conversation**
 - Assistant answers rendered via **streaming** (XSS-safe markdown through DOMPurify,
   fences/links healed mid-stream, highlight.js code highlighting)
+- **Graphics in answers**: sanitized inline **SVG** (charts/diagrams straight from the
+  model) and responsive images — while an SVG streams, a skeleton holds its place and the
+  graphic lands atomically when the tag closes; the reveal typewriter skips the markup
+- **Interactive charts**: the model emits a \`\`\`chart fence with declarative JSON (data,
+  never code) and the component renders it natively — bar/line/area/pie/donut/scatter,
+  hover tooltips, legend with series toggling, keyboard navigation — plus a download menu
+  exporting the chart's current state as an **interactive HTML page**, **PNG** or **PDF**
+  (all dependency-free; invalid JSON degrades to a regular code block)
+- **Pluggable diagram renderers** (Mermaid, PlantUML, …): `registerFenceRenderer("mermaid", …)`
+  teaches a fence dialect at runtime — the host loads the tool itself (its own dependency or
+  a CDN import), assistant-chat never bundles or fetches it; an unregistered language (or a
+  failed render) degrades to a regular code block
 - Native **reveal speed** (`speed` property: `slow`/`normal`/`fast` or `0`–`100`) — the
   component types the answer at a set pace, smoothing bursty streams
 - **Citations**: inline markers (`[1]`) + "Sources" footer with clickable pills
@@ -126,6 +138,7 @@ attributes `no-rewind`, `no-copy`.
 | `chat-rewind` | `{ messageId }` | pure intent; the host mutates state |
 | `chat-copy` | `{ messageId, text, ok }` | informational (clipboard already written) |
 | `chat-citation-click` | `{ messageId, partId, citation }` | cancelable — default opens `citation.url` |
+| `chat-chart-download` | `{ messageId?, partId?, format, spec, hiddenEntries, filename }` | cancelable — default generates and downloads the artifact |
 
 **Slots** — `slot="empty"` (empty state), `slot="composer"` (replaces the composer).
 
@@ -142,6 +155,49 @@ queued item can be removed before it's sent.
 **Citations** — data on the part (`citations: [{ id, title?, url?, snippet?, marker? }]`),
 never markdown syntax. With `marker: "[1]"` the literal becomes an inline chip; without it,
 the source only shows in the footer.
+
+**Interactive charts** — teach your model (via system prompt) to answer with a fenced
+`chart` block containing declarative JSON; the component does the rest:
+
+````markdown
+```chart
+{
+  "type": "bar",
+  "title": "Revenue by quarter",
+  "x": ["Q1", "Q2", "Q3", "Q4"],
+  "series": [
+    { "name": "2024", "data": [10, 14, 13, 19] },
+    { "name": "2025", "data": [12, 18, 15, 24] }
+  ]
+}
+```
+````
+
+Types: `bar` (plus `"stacked": true`), `line`, `area`, `pie`, `donut`, `scatter`
+(`data: [[x, y], …]`). Optional: `xLabel`, `yLabel`, `yMin`, `yMax`, per-series `color`
+(`#hex`). While the fence streams, a skeleton holds its place; when it closes the chart
+mounts with tooltips, a toggleable legend and a download menu (interactive HTML page, PNG,
+PDF — always the chart's current state). Listen to `chat-chart-download` and call
+`preventDefault()` to handle the artifact yourself. Full schema in SPEC.md §4c.
+
+**Diagrams via Mermaid (or any other tool) — without shipping it**: register a renderer
+once; the library only ever holds the function, never the diagram tool itself:
+
+```ts
+import { registerFenceRenderer } from "assistant-chat"
+
+registerFenceRenderer("mermaid", async (source) => {
+  const { default: mermaid } = await import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs") // or your own `import mermaid from "mermaid"`
+  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", flowchart: { htmlLabels: false } }) // plain <text>, not <foreignObject> — see SPEC.md §4d
+  const { svg } = await mermaid.render(crypto.randomUUID(), source)
+  return { html: svg } // sanitized by the component (same DOMPurify config as the rest of the markdown)
+})
+```
+
+Now any ` ```mermaid ` fence in an answer renders as a diagram — a skeleton while the fence
+streams and while the renderer is loading/running, the diagram once it resolves. No renderer
+registered, a thrown error, or a declined (`null`) result all fall back to a regular
+highlighted code block. Details in SPEC.md §4d.
 
 ## Theming
 

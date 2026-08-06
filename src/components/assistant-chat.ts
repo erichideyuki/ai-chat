@@ -626,6 +626,9 @@ export class AssistantChat extends LitElement {
           .cps=${cps}
           .citations=${citations.byPart.get(part.id) ?? []}
           .citationLabel=${labels.citation}
+          .language=${this.language}
+          .messageId=${message.id}
+          .partId=${part.id}
           @markdown-citation=${(event: CustomEvent<Citation>) => {
             event.stopPropagation()
             this.#emitCitation(message.id, part.id, event.detail)

@@ -31,9 +31,16 @@ export class PacedTextController implements ReactiveController {
   #cps = INSTANT_CPS
   #timeout: ReturnType<typeof setTimeout> | undefined
   #lastTick = 0
+  #skip: ((text: string, end: number) => number) | undefined
 
-  constructor(host: ReactiveControllerHost) {
+  /**
+   * `skip` may push the reveal end forward past non-prose regions (e.g. inline
+   * <svg> markup, which paints as a graphic — typing through it would stall
+   * the visible text). It must return an index ≥ `end` and ≤ `text.length`.
+   */
+  constructor(host: ReactiveControllerHost, skip?: (text: string, end: number) => number) {
     this.#host = host
+    this.#skip = skip
     host.addController(this)
   }
 
@@ -84,7 +91,8 @@ export class PacedTextController implements ReactiveController {
     const elapsed = now - this.#lastTick
     this.#lastTick = now
     const advance = Math.max(1, Math.round((this.#cps * elapsed) / 1000))
-    const end = snap(text, Math.min(text.length, this.#shown.length + advance))
+    let end = snap(text, Math.min(text.length, this.#shown.length + advance))
+    if (this.#skip) end = Math.min(text.length, Math.max(end, this.#skip(text, end)))
     this.#shown = text.slice(0, end)
     this.#host.requestUpdate()
     if (this.#shown.length < text.length) this.#timeout = setTimeout(() => this.#run(), TICK_MS)

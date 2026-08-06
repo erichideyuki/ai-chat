@@ -12,11 +12,30 @@ import { repeat } from "lit/directives/repeat.js"
 import { unsafeHTML } from "lit/directives/unsafe-html.js"
 import { PacedTextController } from "../internal/paced.js"
 import { INSTANT_CPS } from "../internal/speed.js"
+import { isChartLanguage, parseChartSpec, type ChartSpec } from "../internal/chart/spec.js"
+import { fastForwardGraphic } from "../internal/markdown/graphics.js"
+import { hasFenceRenderer } from "../internal/markdown/renderers.js"
 import { project, type Projection } from "../internal/markdown/stream.js"
 import { renderBlock, type NumberedCitation } from "../internal/markdown/render.js"
 import type { Citation } from "../types.js"
 
 let uidCounter = 0
+
+/** Memoized ```chart parses (specs re-render often; JSON.parse only once). */
+const specCache = new Map<string, ChartSpec | null>()
+function cachedChartSpec(source: string): ChartSpec | null {
+  const hit = specCache.get(source)
+  if (hit !== undefined) {
+    return hit
+  }
+  const spec = parseChartSpec(source)
+  specCache.set(source, spec)
+  if (specCache.size > 50) {
+    const first = specCache.keys().next().value
+    if (first !== undefined) specCache.delete(first)
+  }
+  return spec
+}
 
 export class AssistantChatMarkdown extends LitElement {
   static override properties = {
@@ -25,6 +44,9 @@ export class AssistantChatMarkdown extends LitElement {
     cps: { type: Number },
     citations: { attribute: false },
     citationLabel: { attribute: false },
+    language: { attribute: false },
+    messageId: { attribute: false },
+    partId: { attribute: false },
   }
 
   /** Target text (markdown). Assigned by the root template and the delta fast path. */
@@ -36,8 +58,14 @@ export class AssistantChatMarkdown extends LitElement {
   /** Numbered citations (message-level aggregate numbering, computed in the root). */
   declare citations: NumberedCitation[]
   declare citationLabel: string
+  /** Resolved language (charts: number formatting + labels). */
+  declare language: string | undefined
+  /** Context stamped on chart download events. */
+  declare messageId: string | undefined
+  declare partId: string | undefined
 
-  #paced = new PacedTextController(this)
+  // the reveal cursor skips <svg> markup — it paints as a graphic, not prose
+  #paced = new PacedTextController(this, fastForwardGraphic)
   #projection: Projection | undefined
   #uid = `md${++uidCounter}`
 
@@ -48,6 +76,9 @@ export class AssistantChatMarkdown extends LitElement {
     this.cps = INSTANT_CPS
     this.citations = []
     this.citationLabel = "Fonte"
+    this.language = undefined
+    this.messageId = undefined
+    this.partId = undefined
   }
 
   protected override willUpdate(changed: PropertyValues) {
@@ -90,11 +121,50 @@ export class AssistantChatMarkdown extends LitElement {
       >
         ${repeat(
           blocks,
-          (block, index) => `${index}:${block.mode}`,
-          (block, index) =>
-            html`<div class="block" data-mode=${block.mode}>
+          (block, index) => {
+            if (block.mode !== "code") return `${index}:${block.mode}`
+            if (isChartLanguage(block.language)) return `${index}:${block.mode}:chart`
+            if (hasFenceRenderer(block.language)) return `${index}:${block.mode}:fence:${block.language}`
+            return `${index}:${block.mode}`
+          },
+          (block, index) => {
+            // ```chart fences: open → skeleton; closed + valid JSON → the
+            // interactive chart element; invalid → regular highlighted code.
+            if (block.mode === "code" && isChartLanguage(block.language)) {
+              if (!block.complete) {
+                return html`<div class="block" data-mode="chart">
+                  <div class="graphic-pending" aria-hidden="true"></div>
+                </div>`
+              }
+              const spec = cachedChartSpec(block.src)
+              if (spec) {
+                return html`<div class="block" data-mode="chart">
+                  <assistant-chat-chart
+                    .spec=${spec}
+                    .language=${this.language}
+                    .messageId=${this.messageId}
+                    .partId=${this.partId}
+                  ></assistant-chat-chart>
+                </div>`
+              }
+            }
+            // fences in a HOST-REGISTERED language (e.g. ```mermaid): open →
+            // skeleton; closed → <assistant-chat-fence> (async render, own
+            // fallback-to-code-block on error/decline).
+            if (block.mode === "code" && hasFenceRenderer(block.language)) {
+              if (!block.complete) {
+                return html`<div class="block" data-mode="fence">
+                  <div class="graphic-pending" aria-hidden="true"></div>
+                </div>`
+              }
+              return html`<div class="block" data-mode="fence">
+                <assistant-chat-fence .language=${block.language} .source=${block.src}></assistant-chat-fence>
+              </div>`
+            }
+            return html`<div class="block" data-mode=${block.mode}>
               ${unsafeHTML(renderBlock(this.#uid, index, block, this.citations, this.citationLabel))}
-            </div>`,
+            </div>`
+          },
         )}
       </div>
     `
@@ -247,6 +317,37 @@ export class AssistantChatMarkdown extends LitElement {
       border-radius: 4px;
       margin: 1.5rem 0;
       display: block;
+    }
+    /* inline graphics (raw <svg> in the answer) — responsive, theme-following */
+    .block svg {
+      max-width: 100%;
+    }
+    .block svg[viewBox] {
+      height: auto;
+    }
+    /* no width attribute would mean 100% of the column — cap unsized graphics
+       at a chat-friendly scale (authors keep control via width/height attrs) */
+    .block svg:not([width]) {
+      width: min(100%, 420px);
+    }
+    /* skeleton shown while an <svg> is still streaming (see graphics.ts) */
+    .block .graphic-pending {
+      height: 120px;
+      max-width: 360px;
+      border-radius: 6px;
+      margin: 12px 0;
+      background: color-mix(in srgb, var(--_text) 7%, transparent);
+      animation: graphic-pending-pulse 1.4s ease-in-out infinite;
+    }
+    @keyframes graphic-pending-pulse {
+      50% {
+        opacity: 0.4;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .block .graphic-pending {
+        animation: none;
+      }
     }
 
     /* ---- syntax highlight (highlight.js, github light/dark palette) ---- */

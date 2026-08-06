@@ -6,6 +6,8 @@
  * (only registers when window exists).
  */
 import { AssistantChat } from "./components/assistant-chat.js"
+import { AssistantChatChart } from "./components/assistant-chat-chart.js"
+import { AssistantChatFence } from "./components/assistant-chat-fence.js"
 import { AssistantChatMarkdown } from "./components/assistant-chat-markdown.js"
 
 function define(tag: string, ctor: CustomElementConstructor) {
@@ -15,9 +17,20 @@ function define(tag: string, ctor: CustomElementConstructor) {
 }
 
 define("assistant-chat-markdown", AssistantChatMarkdown)
+define("assistant-chat-chart", AssistantChatChart)
+define("assistant-chat-fence", AssistantChatFence)
 define("assistant-chat", AssistantChat)
 
-export { AssistantChat, AssistantChatMarkdown }
+export { AssistantChat, AssistantChatChart, AssistantChatFence, AssistantChatMarkdown }
+export { parseChartSpec } from "./internal/chart/spec.js"
+export type { ChartSeriesSpec, ChartSpec, ChartType } from "./internal/chart/spec.js"
+export {
+  fenceRendererFor,
+  hasFenceRenderer,
+  registerFenceRenderer,
+  unregisterFenceRenderer,
+} from "./internal/markdown/renderers.js"
+export type { FenceRenderContext, FenceRenderer, FenceRenderResult } from "./internal/markdown/renderers.js"
 export { attachChatHost, newId } from "./host.js"
 export type { AttachOptions, ReplyHandle, SendContext } from "./host.js"
 export { anthropicStream } from "./adapters/anthropic.js"
@@ -38,6 +51,8 @@ export {
 } from "./i18n.js"
 export type { ChatI18n } from "./i18n.js"
 export type {
+  ChartDownloadFormat,
+  ChatChartDownloadDetail,
   ChatCitationClickDetail,
   ChatCopyDetail,
   ChatMessage,
@@ -57,6 +72,8 @@ declare global {
   interface HTMLElementTagNameMap {
     "assistant-chat": AssistantChat
     "assistant-chat-markdown": AssistantChatMarkdown
+    "assistant-chat-chart": AssistantChatChart
+    "assistant-chat-fence": AssistantChatFence
   }
   interface HTMLElementEventMap {
     "chat-send": CustomEvent<import("./types.js").ChatSendDetail>
@@ -64,5 +81,6 @@ declare global {
     "chat-rewind": CustomEvent<import("./types.js").ChatRewindDetail>
     "chat-copy": CustomEvent<import("./types.js").ChatCopyDetail>
     "chat-citation-click": CustomEvent<import("./types.js").ChatCitationClickDetail>
+    "chat-chart-download": CustomEvent<import("./types.js").ChatChartDownloadDetail>
   }
 }

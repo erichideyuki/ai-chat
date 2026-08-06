@@ -11,15 +11,47 @@ import DOMPurify from "dompurify"
 import hljs from "highlight.js/lib/common"
 import { marked, type Tokens } from "marked"
 import type { Citation } from "../../types.js"
+import { stripPendingGraphic } from "./graphics.js"
 import { heal, type Block } from "./stream.js"
 
 const SANITIZE_CONFIG = {
-  USE_PROFILES: { html: true },
+  // svg/svgFilters profiles: inline graphics (charts/diagrams emitted by the
+  // model as raw <svg>); DOMPurify's profiles exclude script, foreignObject
+  // and event handlers by design. <style> stays forbidden everywhere: this
+  // config runs on UNTRUSTED model text.
+  USE_PROFILES: { html: true, svg: true, svgFilters: true },
   SANITIZE_NAMED_PROPS: true,
   FORBID_TAGS: ["style"],
   FORBID_CONTENTS: ["style", "script"],
-  ADD_TAGS: ["svg", "path"],
-  ADD_ATTR: ["d", "viewBox", "preserveAspectRatio", "xmlns", "target"],
+  ADD_ATTR: ["xmlns", "target"],
+}
+
+// <style> stays ALLOWED here (unlike SANITIZE_CONFIG above): most SVG-based
+// diagram tools (Mermaid included) emit ALL their coloring as an embedded
+// stylesheet keyed to the SVG root's own id — without it, output renders
+// completely unstyled (invisible on a themed background). SANITIZE_NAMED_PROPS
+// stays OFF for the same reason: it prefixes id/name to prevent DOM-clobbering
+// global window/document properties, which would break that id-keyed
+// stylesheet (`#mermaid-xyz .node rect {…}` stops matching once the id is
+// renamed `user-content-mermaid-xyz`) — but clobbering is a light-DOM concern;
+// elements inside <assistant-chat-fence>'s own shadow root are not reachable
+// via document.getElementById()/named-property access on window/document, so
+// the protection has nothing to defend here. Safe to relax both because this
+// config runs ONLY on the output of a HOST-REGISTERED renderer function
+// (registerFenceRenderer) — code the host already trusts enough to execute,
+// not raw model text. `script` tags, event-handler attributes and
+// javascript: URLs are still stripped.
+//
+// NOT re-added: <foreignObject>. Unlike the relaxations above, DOMPurify
+// empties its children UNCONDITIONALLY regardless of ADD_TAGS/profile — a
+// deliberate, hardcoded guard against historical foreignObject/namespace mXSS
+// bugs, not a config knob. Diagram tools that use foreignObject purely for
+// SVG text labels (Mermaid included) can usually be told to emit plain
+// <text>/<tspan> instead (Mermaid: `htmlLabels: false`); see the demo.
+const FENCE_SANITIZE_CONFIG = {
+  USE_PROFILES: { html: true, svg: true, svgFilters: true },
+  FORBID_CONTENTS: ["script"],
+  ADD_ATTR: ["xmlns", "target"],
 }
 
 let hooked = false
@@ -43,6 +75,13 @@ function sanitize(html: string): string {
   return DOMPurify.sanitize(html, SANITIZE_CONFIG)
 }
 
+/** For <assistant-chat-fence> (host-registered renderer output) — see FENCE_SANITIZE_CONFIG. */
+export function sanitizeFenceOutput(html: string): string {
+  if (!DOMPurify.isSupported) return ""
+  ensureHook()
+  return DOMPurify.sanitize(html, FENCE_SANITIZE_CONFIG)
+}
+
 function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 }
@@ -51,9 +90,10 @@ function escapeHtml(text: string): string {
  * Code block → HTML with syntax highlight (highlight.js, synchronous).
  * Used both by fences inside complete markdown (marked renderer) and by live
  * "code" blocks during streaming. Unknown/absent language falls back to
- * escaped text (no auto-detect: expensive and noisy).
+ * escaped text (no auto-detect: expensive and noisy). Exported for reuse by
+ * <assistant-chat-fence> (fallback when no/failed registered renderer).
  */
-function renderCodeHtml(src: string, language?: string): string {
+export function renderCodeHtml(src: string, language?: string): string {
   const lang = language?.trim().split(/\s+/, 1)[0] || undefined
   let body: string
   if (lang && hljs.getLanguage(lang)) {
@@ -205,7 +245,15 @@ export function renderBlock(
     html = renderCodeHtml(block.src, block.language)
   } else {
     ensureMarked()
-    const src = block.mode === "live" ? heal(block.raw) : block.src
+    let pending = false
+    let src = block.src
+    if (block.mode === "live") {
+      // an unclosed <svg> at the tail is withheld (skeleton below) so the
+      // graphic never renders half-drawn; heal() runs on the remaining text
+      const hold = stripPendingGraphic(block.raw)
+      pending = hold.pending
+      src = heal(hold.text)
+    }
     const parsed = marked.parse(src, { async: false })
     html = sanitize(parsed)
     if (citations.some((c) => c.citation.marker)) {
@@ -216,6 +264,7 @@ export function renderBlock(
       decorateMarkers(holder, citations, citationLabel)
       html = holder.innerHTML
     }
+    if (pending) html += `<div class="graphic-pending" aria-hidden="true"></div>`
   }
 
   touchCache(key, { raw: block.raw, citeKey, html })

@@ -52,3 +52,7 @@ export const iconEnter = material(
 
 /** Material "stop" — stop generating. */
 export const iconStop = material(svg`<path d="M6 6h12v12H6z" />`)
+
+export const iconDownload = stroked(
+  svg`<path d="M12 3v12" /><path d="m7 11 5 5 5-5" /><path d="M5 21h14" />`,
+)

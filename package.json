@@ -1,6 +1,6 @@
 {
   "name": "assistant-chat",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "Purely visual chat web component (Lit) for any AI model — or fake models. No API calls: the host owns data and transport.",
   "license": "MIT",

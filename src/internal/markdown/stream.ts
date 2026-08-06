@@ -12,6 +12,7 @@
  */
 import { marked, type Tokens } from "marked"
 import remend from "remend"
+import { isSpecialFenceLanguage, specialFenceLanguagePattern } from "./renderers.js"
 
 export type BlockMode = "full" | "live" | "code"
 
@@ -35,6 +36,48 @@ function refs(text: string) {
 
 function language(value: string | undefined) {
   return value?.trim().split(/\s+/, 1)[0] || undefined
+}
+
+/** Quick probe: does the text contain a special fence (```chart, a registered renderer language) at a line start? */
+function hasSpecialFence(text: string): boolean {
+  return new RegExp(
+    `^[ \\t]{0,3}(?:\`{3,}|~{3,})[ \\t]*(?:${specialFenceLanguagePattern()})\\b`,
+    "im",
+  ).test(text)
+}
+
+/**
+ * Static (non-live) decomposition: normally the whole text is ONE "full"
+ * block (marked resolves reference links document-wide), but "special"
+ * fences (```chart and any host-registered renderer language, e.g.
+ * ```mermaid — see markdown/renderers.ts) must surface as their own "code"
+ * blocks so the renderer can mount the matching element. Runs of ordinary
+ * tokens stay merged into single "full" blocks; when the text uses
+ * reference-link definitions the split is skipped entirely (same stance as
+ * the live `refs()` rule) and the fence degrades to highlighted code.
+ */
+function staticBlocks(text: string): Block[] {
+  if (!hasSpecialFence(text) || refs(text)) return [{ raw: text, src: text, mode: "full" }]
+  const tokens = marked.lexer(text)
+  const result: Block[] = []
+  let buffer = ""
+  const flush = () => {
+    if (buffer === "") return
+    result.push({ raw: buffer, src: buffer, mode: "full" })
+    buffer = ""
+  }
+  for (const token of tokens) {
+    const lang = token.type === "code" ? language((token as Tokens.Code).lang) : undefined
+    if (token.type === "code" && isSpecialFenceLanguage(lang)) {
+      flush()
+      const code = token as Tokens.Code
+      result.push({ raw: token.raw, src: code.text, mode: "code", language: lang, complete: true })
+      continue
+    }
+    buffer += token.raw
+  }
+  flush()
+  return result.length > 0 ? result : [{ raw: text, src: text, mode: "full" }]
 }
 
 /** Content of an open fence: everything after the first line (the ``` line). */
@@ -68,7 +111,7 @@ export function heal(text: string) {
 }
 
 export function stream(text: string, live: boolean): Block[] {
-  if (!live) return [{ raw: text, src: text, mode: "full" }]
+  if (!live) return staticBlocks(text)
   if (refs(text)) return [{ raw: text, src: heal(text), mode: "live" }]
   const tokens = marked.lexer(text)
   const tail = tokens.findLastIndex((token) => token.type !== "space")

@@ -27,6 +27,12 @@ export interface ChatI18n {
   citation: string
   queued: string
   removeFromQueue: string
+  chart: string
+  downloadChart: string
+  downloadHtml: string
+  downloadPng: string
+  downloadPdf: string
+  chartFooter: string
 }
 
 export const DEFAULT_CHAT_LANGUAGE = "en"
@@ -55,6 +61,12 @@ export const chatTranslations: Record<string, ChatI18n> = {
     citation: "Source",
     queued: "Queued messages",
     removeFromQueue: "Remove from queue",
+    chart: "Chart",
+    downloadChart: "Download chart",
+    downloadHtml: "Interactive page (HTML)",
+    downloadPng: "Image (PNG)",
+    downloadPdf: "Document (PDF)",
+    chartFooter: "Exported from the conversation",
   },
   pt: {
     placeholder: "Escreva sua mensagem…",
@@ -74,6 +86,12 @@ export const chatTranslations: Record<string, ChatI18n> = {
     citation: "Fonte",
     queued: "Mensagens na fila",
     removeFromQueue: "Remover da fila",
+    chart: "Gráfico",
+    downloadChart: "Baixar gráfico",
+    downloadHtml: "Página interativa (HTML)",
+    downloadPng: "Imagem (PNG)",
+    downloadPdf: "Documento (PDF)",
+    chartFooter: "Exportado da conversa",
   },
   es: {
     placeholder: "Escribe tu mensaje…",
@@ -93,6 +111,12 @@ export const chatTranslations: Record<string, ChatI18n> = {
     citation: "Fuente",
     queued: "Mensajes en cola",
     removeFromQueue: "Quitar de la cola",
+    chart: "Gráfico",
+    downloadChart: "Descargar gráfico",
+    downloadHtml: "Página interactiva (HTML)",
+    downloadPng: "Imagen (PNG)",
+    downloadPdf: "Documento (PDF)",
+    chartFooter: "Exportado de la conversación",
   },
   fr: {
     placeholder: "Écrivez votre message…",
@@ -112,6 +136,12 @@ export const chatTranslations: Record<string, ChatI18n> = {
     citation: "Source",
     queued: "Messages en file d’attente",
     removeFromQueue: "Retirer de la file",
+    chart: "Graphique",
+    downloadChart: "Télécharger le graphique",
+    downloadHtml: "Page interactive (HTML)",
+    downloadPng: "Image (PNG)",
+    downloadPdf: "Document (PDF)",
+    chartFooter: "Exporté depuis la conversation",
   },
   de: {
     placeholder: "Schreiben Sie Ihre Nachricht…",
@@ -131,6 +161,12 @@ export const chatTranslations: Record<string, ChatI18n> = {
     citation: "Quelle",
     queued: "Wartende Nachrichten",
     removeFromQueue: "Aus der Warteschlange entfernen",
+    chart: "Diagramm",
+    downloadChart: "Diagramm herunterladen",
+    downloadHtml: "Interaktive Seite (HTML)",
+    downloadPng: "Bild (PNG)",
+    downloadPdf: "Dokument (PDF)",
+    chartFooter: "Aus der Unterhaltung exportiert",
   },
 }
 
